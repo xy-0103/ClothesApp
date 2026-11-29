@@ -1,5 +1,39 @@
-# Android App
+# 衣尽其用 Android 客户端
 
-Android 客户端项目。
+客户端使用 Kotlin、Java 和 Jetpack Compose。目录按界面、业务逻辑和数据访问划分，便于同一个页面同时使用手机本地数据和云端能力。
 
-技术栈：Kotlin + Jetpack Compose
+```text
+app/src/main/
+├── kotlin/com/clothesapp/
+│   ├── ui/
+│   │   ├── home/          今日天气、推荐搭配、自定义搭配和记录今日穿戴
+│   │   ├── wardrobe/      衣橱列表、搜索、筛选、衣物录入和详情
+│   │   ├── calendar/      日历、日期预约和实际穿戴记录
+│   │   ├── profile/       个人资料、闲置率和设置
+│   │   ├── auth/          登录和注册页面
+│   │   ├── navigation/    页面导航
+│   │   └── components/    多个页面共用的 Compose 组件
+│   ├── domain/
+│   │   ├── model/         衣物、搭配、日期预约和穿戴记录等业务模型
+│   │   └── usecase/       生成搭配、确认穿戴等跨数据源业务流程
+│   └── data/
+│       ├── local/
+│       │   ├── db/        Room 数据库、实体和 DAO
+│       │   └── files/     衣物照片的本地文件管理
+│       ├── remote/        应用后端和托管认证的客户端
+│       └── repository/    管理本地读写和远程调用，对上层提供统一入口
+├── java/com/clothesapp/domain/rules/
+│                          本地搭配兜底和闲置率计算等纯业务规则
+└── res/
+    ├── drawable/          应用内置图标和图片
+    └── values/            字符串等 Android 资源
+```
+
+## 功能调用边界
+
+- 衣橱、日期预约、实际穿戴记录和闲置率从本地读取。保存计划与确认实际穿戴是独立操作。
+- 首页以本地衣橱筛选候选衣物，再通过远程数据源请求智能推荐。收到结果后，根据本地衣物 ID 校验并显示对应图片。断网或请求失败时可使用本地规则或手动搭配。
+- 用户主动触发衣物识别时，发送当次选中的图片。用户核对并保存后，再写入本地衣橱。
+- 登录身份通过托管认证服务取得。若后续增加衣橱同步，Repository 负责在同步完成后更新本地数据。
+
+`com.clothesapp` 是暂用包名，可在初始化 Gradle 工程前统一调整。
