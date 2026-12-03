@@ -1,6 +1,10 @@
 package com.clothesapp.ui.home
 
 import android.content.Intent
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -50,35 +54,57 @@ fun HomeScreen(model: HomeViewModel, openWardrobe: () -> Unit = {}, openProfile:
     val conditionsScroll = rememberScrollState()
     val detailScroll = rememberScrollState()
     BackHandler(enabled = details) { details = false }
-    Column(Modifier.fillMaxSize().verticalScroll(if (details) detailScroll else conditionsScroll).imePadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        if (details) TextButton(onClick = { details = false }) { Text("‹ 返回搭配条件") }
-        Text(if (details) "这一套，为你准备" else "今天，穿得自在", style = MaterialTheme.typography.headlineLarge)
-        Text(if (details) "调整单品 · 本人预览 · 确认穿戴" else "从已有衣物开始，找到适合这次场合的搭配", style = MaterialTheme.typography.bodyLarge)
-        if (model.actions.demo) AssistChip(onClick = {}, label = { Text("演示数据 · 尚未接入真实 AI 服务") })
+    Column(Modifier.fillMaxSize().verticalScroll(if (details) detailScroll else conditionsScroll).imePadding().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (details) TextButton(onClick = { details = false }) { Text("‹ 返回") }
+            Text(if (details) "搭配详情" else "衣尽其用", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            if (model.actions.demo) Text("演示版", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            TextButton(onClick = openProfile) { Text("档案") }
+        }
         state.message?.let { text -> Card(Modifier.fillMaxWidth()) { Row(Modifier.padding(12.dp)) {
             Text(text, Modifier.weight(1f)); TextButton(onClick = model::dismissMessage) { Text("知道了") }
         } } }
         if (!details) {
-            ConditionsForm(model)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = openProfile, modifier = Modifier.weight(1f)) { Text("个人档案") }
-                OutlinedButton(onClick = openWardrobe, modifier = Modifier.weight(1f)) { Text("管理衣橱") }
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+                Row(Modifier.fillMaxWidth().padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("TODAY'S OUTFIT", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                        Text("今天，想怎么穿？", style = MaterialTheme.typography.headlineSmall)
+                        Text("让衣橱里的喜欢，多穿一次。", style = MaterialTheme.typography.bodySmall)
+                    }
+                    GarmentArt("TOP", Modifier.size(72.dp))
+                }
             }
-            Text("先指定想穿的单品（选填）", style = MaterialTheme.typography.titleMedium)
-            if (state.locked.isNotEmpty()) Text(state.candidates.filter { it.id in state.locked }.joinToString { it.name })
-            OutlinedButton(onClick = { selector = "指定" }, enabled = !state.loadingWardrobe) { Text("选择 / 调整指定单品") }
+            ConditionsForm(model)
+            Card {
+                Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("从我的衣橱挑选", style = MaterialTheme.typography.titleSmall)
+                        Text(if (state.locked.isEmpty()) "${state.candidates.size} 件可穿 · 可指定想穿的单品" else "已指定 ${state.locked.size} 件单品", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    TextButton(onClick = { selector = "指定" }, enabled = !state.loadingWardrobe) { Text("选择 ›") }
+                }
+            }
             if (state.loadingWardrobe) LinearProgressIndicator(Modifier.fillMaxWidth())
-            else Text("当前有 ${state.candidates.size} 件可穿衣物")
-            TextButton(onClick = model::refreshWardrobe) { Text("刷新衣橱数据") }
-            Button(onClick = { model.recommend() }, enabled = !state.recommending && !state.loadingWardrobe, modifier = Modifier.fillMaxWidth()) { Text(if (state.recommending) "正在搭配…" else "帮我搭一套") }
+            Button(onClick = { model.recommend() }, enabled = !state.recommending && !state.loadingWardrobe, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text(if (state.recommending) "正在搭配…" else "帮我搭一套") }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                TextButton(onClick = { selector = "手动" }, enabled = !state.loadingWardrobe) { Text("手动搭配") }
+                TextButton(onClick = openWardrobe) { Text("管理衣橱") }
+                TextButton(onClick = model::refreshWardrobe) { Text("刷新") }
+            }
             if (state.recommending) { LinearProgressIndicator(Modifier.fillMaxWidth()); TextButton(onClick = model::cancelRecommendation) { Text("取消推荐") } }
             state.issues.forEach { Text(it, color = MaterialTheme.colorScheme.error) }
-            OutlinedButton(onClick = { selector = "手动" }, enabled = !state.loadingWardrobe, modifier = Modifier.fillMaxWidth()) { Text("手动搭配 · 离线也能继续") }
+
             state.options.forEachIndexed { index, proposal ->
                 Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("方案 ${index + 1}", style = MaterialTheme.typography.titleLarge)
-                    Text(proposal.items.joinToString(" + ") { it.name })
-                    Text(proposal.reason)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        proposal.items.take(4).forEach { item ->
+                            GarmentThumbnail(item, Modifier.weight(1f).height(90.dp))
+                        }
+                    }
+                    Text(proposal.items.joinToString(" · ") { it.name }, style = MaterialTheme.typography.bodySmall)
+                    Text(if (model.actions.demo) "用已有单品，组合一套轻松日常。" else proposal.reason, style = MaterialTheme.typography.bodyMedium)
                     Button(onClick = { model.select(proposal); details = true }) { Text("查看并调整") }
                 } }
             }
@@ -88,18 +114,26 @@ fun HomeScreen(model: HomeViewModel, openWardrobe: () -> Unit = {}, openProfile:
             Button(onClick = { details = false }) { Text("返回首页") }
         } else {
             val selected = state.selected
-            state.selectedFor?.let { Text("场合：${it.event.ifBlank { "日常" }}  ${it.date}") }
-            Text(selected.reason, style = MaterialTheme.typography.bodyLarge)
-            selected.tips.forEach { Text("• $it") }
-            Text("搭配单品", style = MaterialTheme.typography.titleLarge)
+            Text("这一套，为你准备", style = MaterialTheme.typography.titleLarge)
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                selected.items.take(4).forEach { item -> GarmentThumbnail(item, Modifier.weight(1f).height(110.dp)) }
+            }
+            state.selectedFor?.let { Text("${it.event.ifBlank { "日常" }}  ·  ${it.date.ifBlank { "随时出发" }}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Text(if (model.actions.demo) "清爽配色，轻松出门。你可以锁定喜欢的单品，再试试其他组合。" else selected.reason, style = MaterialTheme.typography.bodyMedium)
+            var showTips by rememberSaveable { mutableStateOf(false) }
+            if (selected.tips.isNotEmpty() && !model.actions.demo) {
+                TextButton(onClick = { showTips = !showTips }) { Text(if (showTips) "收起搭配建议" else "查看搭配建议") }
+                if (showTips) selected.tips.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+            }
+            Text("搭配单品", style = MaterialTheme.typography.titleMedium)
             selected.items.forEach { item ->
                 Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        if (item.imageUri != null) HomeImage(PreviewImage(uri = item.imageUri), item.name, Modifier.size(76.dp))
+                        GarmentThumbnail(item, Modifier.size(56.dp))
                         Column(Modifier.weight(1f)) {
                             Text(item.name, style = MaterialTheme.typography.titleMedium)
-                            Text(slotName(item.slot))
-                            if (item.imageUri == null) Text("暂无单品照片", style = MaterialTheme.typography.bodySmall)
+                            Text(slotName(item.slot), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -116,8 +150,8 @@ fun HomeScreen(model: HomeViewModel, openWardrobe: () -> Unit = {}, openProfile:
                 TextButton(onClick = { selector = "手动" }) { Text("手动调整整套") }
             }
             HorizontalDivider()
-            Text("本人上身预览", style = MaterialTheme.typography.titleLarge)
-            Text("AI 预览仅辅助观察整体效果，尺码、松紧与舒适度以实际试穿为准。")
+            Text("本人上身预览", style = MaterialTheme.typography.titleMedium)
+            Text("效果仅供参考，尺码与舒适度以实际试穿为准。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             state.photo?.let { HomeImage(PreviewImage(uri = it), "选择的本人照片", Modifier.fillMaxWidth().height(210.dp)) }
             Row {
                 OutlinedButton(onClick = { picker.launch(arrayOf("image/jpeg", "image/png")) }) { Text(if (state.photo == null) "选择正面全身照" else "更换照片") }
@@ -149,7 +183,7 @@ fun HomeScreen(model: HomeViewModel, openWardrobe: () -> Unit = {}, openProfile:
             HorizontalDivider()
             Button(onClick = model::favorite, enabled = !state.savingFavorite && !state.favoriteSaved, modifier = Modifier.fillMaxWidth()) { Text(if (state.savingFavorite) "收藏中…" else if (state.favoriteSaved) "已收藏" else "收藏这套搭配") }
             OutlinedButton(onClick = { wearDialog = true }, enabled = !state.recordingWear && !state.wearRecorded, modifier = Modifier.fillMaxWidth()) { Text(if (state.recordingWear) "记录中…" else if (state.wearRecorded) "已记录实际穿戴" else "我实际穿了这套") }
-            Text("收藏与预览都不会自动记为已穿。实际衣物有变化时，请先手动调整。")
+            Text("确认实际穿戴后，才会计入穿衣记录。", style = MaterialTheme.typography.bodySmall)
         }
         if (model.actions is DemoOutfitActions) DemoControls(model)
     }
@@ -161,7 +195,7 @@ fun HomeScreen(model: HomeViewModel, openWardrobe: () -> Unit = {}, openProfile:
             Text("服务方：${policy.provider}"); Text("用途：${policy.purpose}"); Text("留存：${policy.retention}")
             Text("请确认照片为本人照片，且同意用于本次预览。")
             Text("实际入图：${included.joinToString { it.name }}")
-            if (included.size < state.selected?.items.orEmpty().size) Text("本次为部分预览。外套叠穿、鞋子与配饰暂不入图；叠穿能力须由 C 验证后开放。")
+            if (included.size < state.selected?.items.orEmpty().size) Text("本次为部分预览。外套叠穿、鞋子与配饰暂不入图；叠穿预览暂未开放。")
         } }, confirmButton = { TextButton(onClick = { consent = false; model.startPreview(retryTransport = retryTransport) }) { Text(if (model.actions.demo) "确认并运行示例" else "同意上传并生成") } }, dismissButton = { TextButton(onClick = { consent = false }) { Text("暂不上传") } })
     }
     if (wearDialog) WearDialog(model, { wearDialog = false }, { wearDialog = false; selector = "手动" })
@@ -171,22 +205,36 @@ fun HomeScreen(model: HomeViewModel, openWardrobe: () -> Unit = {}, openProfile:
 @Composable
 private fun ConditionsForm(model: HomeViewModel) {
     val state = model.state; val input = state.conditions
-    OutlinedTextField(input.event, { model.editConditions(input.copy(event = it)) }, label = { Text("场合或具体事件") }, modifier = Modifier.fillMaxWidth())
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        listOf("INDOOR" to "室内", "OUTDOOR" to "室外", "MIXED" to "混合").forEach { (value, label) -> FilterChip(input.setting == value, { model.editConditions(input.copy(setting = value)) }, label = { Text(label) }) }
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    Card {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("今天的安排", style = MaterialTheme.typography.titleSmall)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("日常", "通勤", "约会", "运动").forEach { event ->
+                    FilterChip(input.event == event, { model.editConditions(input.copy(event = event)) }, label = { Text(event) }, modifier = Modifier.weight(1f))
+                }
+            }
+            OutlinedTextField(input.event, { model.editConditions(input.copy(event = it)) }, label = { Text("场合或具体事件") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            TextButton(onClick = { expanded = !expanded }, contentPadding = PaddingValues(0.dp)) { Text(if (expanded) "收起天气与偏好 −" else "天气与偏好 · 选填 ＋") }
+            if (expanded) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("INDOOR" to "室内", "OUTDOOR" to "室外", "MIXED" to "混合").forEach { (value, label) -> FilterChip(input.setting == value, { model.editConditions(input.copy(setting = value)) }, label = { Text(label) }) }
+                }
+                OutlinedTextField(input.dressCode, { model.editConditions(input.copy(dressCode = it)) }, label = { Text("着装要求") }, modifier = Modifier.fillMaxWidth())
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(input.city, { model.editConditions(input.copy(city = it)) }, label = { Text("城市") }, singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedTextField(input.date, { model.editConditions(input.copy(date = it)) }, label = { Text("YYYY-MM-DD") }, singleLine = true, modifier = Modifier.weight(1f))
+                }
+                TextButton(onClick = model::weather, enabled = !state.weatherLoading) { Text(if (state.weatherLoading) "查询天气中…" else "查询天气") }
+                Text(state.weatherUpdated?.let { "更新于 $it" } ?: "天气未知也可以搭配", style = MaterialTheme.typography.bodySmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(input.temperature, { model.editConditions(input.copy(temperature = it)) }, label = { Text("温度 ℃") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
+                    OutlinedTextField(input.weather, { model.editConditions(input.copy(weather = it)) }, label = { Text("晴 / 雨 / 体感") }, modifier = Modifier.weight(1f))
+                }
+                OutlinedTextField(input.requirements, { model.editConditions(input.copy(requirements = it)) }, label = { Text("其他偏好，例如肩部宽松") }, modifier = Modifier.fillMaxWidth())
+            }
+        }
     }
-    OutlinedTextField(input.dressCode, { model.editConditions(input.copy(dressCode = it)) }, label = { Text("着装要求（选填）") }, modifier = Modifier.fillMaxWidth())
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(input.city, { model.editConditions(input.copy(city = it)) }, label = { Text("城市") }, modifier = Modifier.weight(1f))
-        OutlinedTextField(input.date, { model.editConditions(input.copy(date = it)) }, label = { Text("YYYY-MM-DD") }, modifier = Modifier.weight(1f))
-    }
-    TextButton(onClick = model::weather, enabled = !state.weatherLoading) { Text(if (state.weatherLoading) "查询天气中…" else "查询天气") }
-    Text(state.weatherUpdated?.let { "天气更新时间：$it" } ?: "可手动填写天气；天气未知也能继续。")
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(input.temperature, { model.editConditions(input.copy(temperature = it)) }, label = { Text("温度 ℃") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
-        OutlinedTextField(input.weather, { model.editConditions(input.copy(weather = it)) }, label = { Text("晴 / 雨 / 体感") }, modifier = Modifier.weight(1f))
-    }
-    OutlinedTextField(input.requirements, { model.editConditions(input.copy(requirements = it)) }, label = { Text("本次个人条件，例如肩部必须宽松") }, modifier = Modifier.fillMaxWidth())
 }
 @Composable
 private fun GarmentDialog(model: HomeViewModel, kind: String, onClose: () -> Unit, onApplied: () -> Unit) {
